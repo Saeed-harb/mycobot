@@ -26,3 +26,10 @@ server selected by MoveIt's simple controller manager.
 The hardware launch selects the MyCobot 280 Jetson Nano kinematic base dimensions
 and starts RViz by default. It uses an arm-only URDF/SRDF because no physical
 gripper is expected. Pass `use_rviz:=false` for headless operation.
+
+For a split setup, start the server launch with `use_rviz:=false`, then run only
+RViz on a host in the same ROS domain:
+
+```bash
+ros2 launch mycobot_hardware_bridge mycobot_280_remote_rviz.launch.py
+```
