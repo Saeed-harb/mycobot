@@ -7,7 +7,7 @@ import time
 from control_msgs.action import FollowJointTrajectory
 import rclpy
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
-from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
@@ -71,13 +71,18 @@ class MyCobotTrajectoryBridge(Node):
         feedback_rate = max(1.0, float(self.get_parameter('feedback_rate').value))
         publish_rate = max(
             1.0, float(self.get_parameter('joint_state_publish_rate').value))
-        callback_group = ReentrantCallbackGroup()
+        # Socket feedback can take longer than its timer period. Keep polling
+        # mutually exclusive so slow get_angles() calls cannot queue up across
+        # every executor thread and starve the joint-state publisher.
+        state_poll_group = MutuallyExclusiveCallbackGroup()
+        joint_state_publish_group = MutuallyExclusiveCallbackGroup()
+        action_group = ReentrantCallbackGroup()
         self._state_timer = self.create_timer(
             1.0 / feedback_rate, self._poll_state,
-            callback_group=callback_group)
+            callback_group=state_poll_group)
         self._joint_state_timer = self.create_timer(
             1.0 / publish_rate, self._publish_joint_state,
-            callback_group=callback_group)
+            callback_group=joint_state_publish_group)
         self._action_server = ActionServer(
             self,
             FollowJointTrajectory,
@@ -85,7 +90,7 @@ class MyCobotTrajectoryBridge(Node):
             execute_callback=self._execute,
             goal_callback=self._goal_callback,
             cancel_callback=self._cancel_callback,
-            callback_group=callback_group,
+            callback_group=action_group,
         )
         self.get_logger().info(
             'MyCobot socket bridge ready: %s:%d -> %s' % (
