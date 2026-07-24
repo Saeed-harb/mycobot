@@ -30,8 +30,12 @@ def generate_launch_description():
                 config_path, 'kinematics.yaml'))
             .joint_limits(file_path=os.path.join(
                 config_path, 'joint_limits.yaml'))
+            .trajectory_execution(file_path=os.path.join(
+                config_path, 'moveit_controllers_hardware.yaml'))
             .planning_pipelines(
-                pipelines=['ompl', 'pilz_industrial_motion_planner', 'stomp'],
+                # Planning is performed by the remote move_group. RViz only needs
+                # the default pipeline metadata for its MotionPlanning panel.
+                pipelines=['ompl'],
                 default_planning_pipeline='ompl')
             .to_moveit_configs()
         )

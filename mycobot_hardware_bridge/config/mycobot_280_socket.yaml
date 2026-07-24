@@ -15,6 +15,7 @@ mycobot_trajectory_bridge:
     joint_lower_limits: [-2.9321, -2.4434, -2.6179, -2.6179, -2.7052, -3.14159]
     joint_upper_limits: [ 2.9321,  2.4434,  2.6179,  2.6179,  2.7925,  3.14159]
     feedback_rate: 10.0
+    joint_state_publish_rate: 10.0
     command_rate: 10.0
     command_speed: 20
     state_timeout: 1.0

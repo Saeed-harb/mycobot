@@ -41,6 +41,7 @@ class MyCobotTrajectoryBridge(Node):
         self.declare_parameter('joint_lower_limits', DEFAULT_LOWER)
         self.declare_parameter('joint_upper_limits', DEFAULT_UPPER)
         self.declare_parameter('feedback_rate', 10.0)
+        self.declare_parameter('joint_state_publish_rate', 10.0)
         self.declare_parameter('command_rate', 10.0)
         self.declare_parameter('command_speed', 20)
         self.declare_parameter('state_timeout', 1.0)
@@ -68,9 +69,14 @@ class MyCobotTrajectoryBridge(Node):
         self._joint_state_publisher = self.create_publisher(
             JointState, self.get_parameter('joint_state_topic').value, 10)
         feedback_rate = max(1.0, float(self.get_parameter('feedback_rate').value))
+        publish_rate = max(
+            1.0, float(self.get_parameter('joint_state_publish_rate').value))
         callback_group = ReentrantCallbackGroup()
         self._state_timer = self.create_timer(
-            1.0 / feedback_rate, self._poll_and_publish_state,
+            1.0 / feedback_rate, self._poll_state,
+            callback_group=callback_group)
+        self._joint_state_timer = self.create_timer(
+            1.0 / publish_rate, self._publish_joint_state,
             callback_group=callback_group)
         self._action_server = ActionServer(
             self,
@@ -118,7 +124,7 @@ class MyCobotTrajectoryBridge(Node):
             raise RuntimeError('get_angles returned a non-finite value')
         return positions
 
-    def _poll_and_publish_state(self):
+    def _poll_state(self):
         try:
             positions = self._read_angles()
             now_monotonic = time.monotonic()
@@ -136,18 +142,27 @@ class MyCobotTrajectoryBridge(Node):
                 self._velocities = velocities
                 self._state_monotonic = now_monotonic
                 self._last_measurement = (now_monotonic, positions)
-            message = JointState()
-            message.header.stamp = self.get_clock().now().to_msg()
-            message.name = self._joint_names
-            message.position = positions
-            message.velocity = velocities
-            self._joint_state_publisher.publish(message)
             self._last_connection_error = ''
         except Exception as exc:  # Hardware/API failures must not kill the timer.
             error = str(exc)
             if error != self._last_connection_error:
                 self.get_logger().error(f'MyCobot feedback failed: {error}')
                 self._last_connection_error = error
+
+    def _publish_joint_state(self):
+        """Publish the latest cached measurement independently of socket reads."""
+        with self._state_lock:
+            if self._positions is None:
+                return
+            positions = list(self._positions)
+            velocities = list(self._velocities)
+
+        message = JointState()
+        message.header.stamp = self.get_clock().now().to_msg()
+        message.name = self._joint_names
+        message.position = positions
+        message.velocity = velocities
+        self._joint_state_publisher.publish(message)
 
     def _current_state(self):
         with self._state_lock:

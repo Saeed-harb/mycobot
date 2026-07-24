@@ -1,1 +1,6 @@
 .vscode
+
+mycobot_hardware_bridge/mycobot_hardware_bridge/__pycache__/**
+mycobot_hardware_bridge/test/**
+mycobot_hardware_bridge/launch/__pycache__/**
+

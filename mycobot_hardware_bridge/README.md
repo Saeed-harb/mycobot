@@ -4,7 +4,8 @@ This package exposes an existing Elephant Robotics pymycobot TCP server as:
 
 - `/arm_controller/follow_joint_trajectory`
   (`control_msgs/action/FollowJointTrajectory`)
-- `/joint_states` (`sensor_msgs/msg/JointState`), populated from `get_angles()`
+- `/joint_states` (`sensor_msgs/msg/JointState`), continuously publishing the
+  latest successful `get_angles()` measurement
 
 Build and launch from the workspace root:
 
